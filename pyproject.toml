@@ -1,0 +1,45 @@
+[project]
+name = "anac-rbacs"
+version = "0.1.0"
+description = "MCP server for querying Brazilian civil aviation regulations (ANAC RBACs) with paragraph-level citations"
+readme = "README.md"
+license = "MIT"
+authors = [
+    { name = "Ítalo Santiago de Carvalho" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.165.0",
+    "mcp>=2.3.0",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.3",
+]
+
+[project.scripts]
+anac-rbacs = "anac_rbacs:main"
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]  # pycodestyle, pyflakes, import sort, pyupgrade, bugbear, simplify
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"   # prints a short summary of skipped/failed tests at the end
