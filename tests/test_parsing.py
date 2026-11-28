@@ -1,7 +1,7 @@
 import pytest
 
 from anac_rbacs.extraction import Line
-from anac_rbacs.parsing import LineKind, classify
+from anac_rbacs.parsing import LineKind, classify, next_path
 
 
 def make_line(text: str, *, is_bold: bool = False) -> Line:
@@ -25,3 +25,36 @@ def make_line(text: str, *, is_bold: bool = False) -> Line:
 )
 def test_classify(text: str, is_bold: bool, expected: LineKind) -> None:
     assert classify(make_line(text, is_bold=is_bold)) == expected
+
+
+@pytest.mark.parametrize(
+    ("path", "marker", "expected"),
+    [
+        ((), "a", ("a",)),
+        (("a",), "1", ("a", "1")),
+        (("a", "1"), "2", ("a", "2")),
+        (("a", "2"), "i", ("a", "2", "i")),
+        (("a", "2", "i"), "ii", ("a", "2", "ii")),
+        (("a", "2", "ii"), "b", ("b",)),
+        (("a", "1", "i"), "A", ("a", "1", "i", "A")),
+        (("h",), "i", ("i",)),  # only the letter reading is valid
+        (("i", "2"), "j", ("j",)),  # back to the letter level after a digit sublist
+        (("u", "3", "iv"), "v", ("u", "3", "v")),  # roman v continues iv
+        (("h", "1"), "i", ("h", "1", "i")),  # known limitation: ambiguous, roman preferred
+    ],
+)
+def test_next_path(path: tuple[str, ...], marker: str, expected: tuple[str, ...]) -> None:
+    assert next_path(path, marker) == expected
+
+
+@pytest.mark.parametrize(
+    ("path", "marker"),
+    [
+        ((), "c"),  # a list cannot start at (c)
+        (("a",), "i"),  # roman needs a digit parent first
+        (("a", "1"), "3"),  # skipped (2)
+    ],
+)
+def test_next_path_rejects_out_of_sequence_markers(path: tuple[str, ...], marker: str) -> None:
+    with pytest.raises(ValueError):
+        next_path(path, marker)
