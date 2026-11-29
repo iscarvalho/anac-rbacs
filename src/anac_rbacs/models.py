@@ -3,19 +3,22 @@
 from datetime import date
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, HttpUrl
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
 
 class DocumentVersion(BaseModel):
     """One amendment of one RBAC, as declared in the manifest."""
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     rbac: str  # "121"
     amendment: int  # 25
     resolution: str  # "Resolução nº 801, de 04.05.2026"
-    effective_date: date
+    issued_on: date  # "Data de emissão" on the cover
+    effective_date: date | None = None  # only when the cover states a plain date
     source_url: HttpUrl
+    file_name: str  # "rbac-121-em-25.pdf", inside data/raw/
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 class AmendmentAction(StrEnum):
@@ -35,7 +38,7 @@ class NoteScope(StrEnum):
 class AmendmentNote(BaseModel):
     """An inline note stating which resolution changed a piece of text."""
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     action: AmendmentAction
     scope: NoteScope

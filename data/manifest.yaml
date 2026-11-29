@@ -1,6 +1,29 @@
-- rbac: "121"
-  amendment: 25
-  resolution: "Resolução nº 607, de 11.02.2021"
-  effective_date: 2026-06-19
-  source_url: https://pergamum.anac.gov.br/pergamum/vinculos/RBAC121EMD25.pdf
-  file: rbac-121-em-25.pdf
+documents:
+  - rbac: "121"
+    amendment: 24
+    resolution: "Resolução nº 793, de 22.01.2026"
+    issued_on: 2025-12-19
+    # Cover: "Versão em vigor em 19.06.2026 - com as alterações contidas na Emenda nº 23"
+    effective_date: null
+    source_url: https://pergamum.anac.gov.br/pergamum/vinculos/RBAC121EMD24.pdf
+    file_name: rbac-121-em-24.pdf
+    sha256: fc3ec5da589d7a5951d0f462d0c1008364f265fc6963689507b6b763ef77647a
+
+  - rbac: "121"
+    amendment: 25
+    resolution: "Resolução nº 801, de 04.05.2026"
+    issued_on: 2026-05-05
+    # Cover: "Versão em vigor em 19.06.2026 - com as alterações contidas na Emenda nº 24"
+    effective_date: null
+    source_url: https://pergamum.anac.gov.br/pergamum/vinculos/RBAC121EMD25.pdf
+    file_name: rbac-121-em-25.pdf
+    sha256: f5be7fd335d1f15adfff6ee6859768b484429259592bc2db86e5d3e5c1b18a27
+
+  - rbac: "135"
+    amendment: 15
+    resolution: "Resolução nº 774, de 07.07.2025"
+    issued_on: 2025-07-09
+    effective_date: 2026-01-09
+    source_url: https://pergamum.anac.gov.br/pergamum/vinculos/RBAC135EMD15.pdf
+    file_name: rbac-135-em-15.pdf
+    sha256: 89f8da4927104b57ad5d6efbc4ea4976b88103e94da43bd53220c445c2bba565
