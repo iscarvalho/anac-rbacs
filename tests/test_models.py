@@ -25,3 +25,9 @@ def test_citation_without_path_is_section_only() -> None:
     provision = make_provision(section="121.131", path=())
 
     assert provision.citation == "RBAC 121.131"
+
+
+def test_appendix_citation_names_the_rbac() -> None:
+    provision = make_provision(rbac="135", section="A135.1", path=("a",))
+
+    assert provision.citation == "RBAC 135, A135.1(a)"

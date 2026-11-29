@@ -1,3 +1,5 @@
+"""Turn an RBAC PDF into a flat stream of text lines."""
+
 import re
 from collections import Counter
 from dataclasses import dataclass
@@ -14,7 +16,7 @@ class Line:
     page: int  # 1-based
     top: float  # distance from the top of the page, in PDF points
     text: str
-    is_bold: bool
+    starts_bold: bool  # headings may end in a regular-weight amendment note
 
 
 def _is_bold(fontname: str) -> bool:
@@ -34,7 +36,7 @@ def read_lines(pdf_path: Path) -> list[Line]:
                         page=page_number,
                         top=raw["top"],
                         text=raw["text"],
-                        is_bold=bool(fonts) and all(_is_bold(font) for font in fonts),
+                        starts_bold=bool(fonts) and _is_bold(fonts[0]),
                     )
                 )
     return lines
