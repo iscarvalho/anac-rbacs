@@ -111,6 +111,7 @@ RES_526 = "Resolução nº 526, de 06.08.2019"
         ("Subparte incluída pela", AmendmentAction.INSERTED, NoteScope.SUBPART),
     ],
 )
+@pytest.mark.corpus
 def test_clean_text_recognizes_every_note_shape_in_the_corpus(
     note: str, action: AmendmentAction, scope: NoteScope
 ) -> None:
@@ -252,6 +253,7 @@ def test_appendix_resets_subpart_and_its_sections_are_citable() -> None:
 UNEXTRACTED_NOTE = re.compile(r"\([^()]*(?:dada|incluíd[oa]|revogad[oa])\s+pela\s+Resolução", re.I)
 
 
+@pytest.mark.corpus
 def test_corpus_every_summary_section_is_found_in_the_body(corpus_document: CorpusDocument) -> None:
     lines = remove_page_furniture(corpus_document.lines)
     first_body = next(i for i, line in enumerate(lines) if classify(line) is LineKind.SECTION)
@@ -270,6 +272,7 @@ def test_corpus_every_summary_section_is_found_in_the_body(corpus_document: Corp
     assert sorted(summary - body) == []
 
 
+@pytest.mark.corpus
 def test_corpus_parses_cleanly(corpus_document: CorpusDocument) -> None:
     result = parse_provisions(
         remove_page_furniture(corpus_document.lines),
@@ -285,6 +288,7 @@ def test_corpus_parses_cleanly(corpus_document: CorpusDocument) -> None:
     assert len(result.warnings) <= 10, [(w.page, w.text[:60]) for w in result.warnings]
 
 
+@pytest.mark.corpus
 def test_corpus_known_provisions(rbac_121_lines: list[Line]) -> None:
     provisions = parse_provisions(
         remove_page_furniture(rbac_121_lines), rbac="121", amendment=25

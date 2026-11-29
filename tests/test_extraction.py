@@ -1,3 +1,5 @@
+import pytest
+
 from anac_rbacs.extraction import Line, remove_page_furniture
 
 
@@ -26,6 +28,7 @@ def test_furniture_is_removed_but_repeated_notes_at_varying_positions_survive() 
     assert [line.text for line in remaining] == ["(Redação dada pela Resolução nº 526)"] * 4
 
 
+@pytest.mark.corpus
 def test_section_heading_starts_bold_in_body_but_not_in_summary(rbac_121_lines: list[Line]) -> None:
     matches = [
         line for line in rbac_121_lines if line.text == "121.135 Conteúdo do sistema de manuais"
@@ -34,6 +37,7 @@ def test_section_heading_starts_bold_in_body_but_not_in_summary(rbac_121_lines: 
     assert [(line.page, line.starts_bold) for line in matches] == [(3, False), (16, True)]
 
 
+@pytest.mark.corpus
 def test_real_pdf_has_no_browser_header_or_footer_left(rbac_121_lines: list[Line]) -> None:
     lines = remove_page_furniture(rbac_121_lines)
 

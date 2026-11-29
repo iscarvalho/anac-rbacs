@@ -10,6 +10,7 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.165.0",
+    "httpx>=0.29.0",
     "mcp>=2.3.0",
     "pdfplumber>=0.11.11",
     "pydantic>=2.14.4",
@@ -45,4 +46,5 @@ plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra"   # prints a short summary of skipped/failed tests at the end
+addopts = "-ra -m 'not corpus'"
+markers = ["corpus: reads the raw PDFs in data/raw (slow; run with -m corpus)"]
