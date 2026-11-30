@@ -1,8 +1,11 @@
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+import psycopg
 import pytest
 
+from anac_rbacs.db import connect, migrate
 from anac_rbacs.extraction import Line, read_lines
 
 RAW_DIR = Path("data/raw")
@@ -46,3 +49,23 @@ def corpus_document(request: pytest.FixtureRequest, rbac_121_lines: list[Line]) 
         lines = rbac_121_lines if file_name == "rbac-121-em-25.pdf" else _read_or_skip(file_name)
         _document_cache[file_name] = CorpusDocument(file_name, rbac, amendment, lines)
     return _document_cache[file_name]
+
+
+@pytest.fixture(scope="session")
+def migrated_database() -> None:
+    try:
+        with connect() as connection:
+            migrate(connection)
+    except psycopg.OperationalError:
+        pytest.skip("database not running: docker compose up -d --wait")
+
+
+@pytest.fixture
+def connection(migrated_database: None) -> Iterator[psycopg.Connection]:
+    """A connection whose changes are rolled back after each test.
+
+    The outer transaction turns the code's own `with connection.transaction():` blocks into
+    savepoints; without it, the first such block would open and commit a real transaction.
+    """
+    with connect() as connection, connection.transaction(force_rollback=True):
+        yield connection
