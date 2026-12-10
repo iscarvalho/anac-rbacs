@@ -35,3 +35,33 @@ async def test_limit_out_of_range_is_rejected(connection: psycopg.Connection) ->
         result = await client.call_tool("buscar_norma", {"query": "manuais", "limit": 99})
 
     assert result.is_error
+
+
+@pytest.mark.anyio
+async def test_explicar_requisito_returns_the_whole_list(connection: psycopg.Connection) -> None:
+    load_document(connection, make_document(), PROVISIONS)
+
+    async with make_client(connection) as client:
+        result = await client.call_tool("explicar_requisito", {"citation": "121.135(a)"})
+
+    assert not result.is_error
+    assert result.structured_content is not None
+    citations = [p["citation"] for p in result.structured_content["provisions"]]
+    assert citations == ["RBAC 121.135(a)", "RBAC 121.135(a)(1)", "RBAC 121.135(a)(2)"]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("citation", "message"),
+    [("manuais", "RBAC 121.135(a)(2)"), ("RBAC 121.135(z)", "buscar_norma")],
+)
+async def test_explicar_requisito_errors_tell_the_agent_what_to_do(
+    connection: psycopg.Connection, citation: str, message: str
+) -> None:
+    load_document(connection, make_document(), PROVISIONS)
+
+    async with make_client(connection) as client:
+        result = await client.call_tool("explicar_requisito", {"citation": citation})
+
+    assert result.is_error
+    assert message in str(result.content)

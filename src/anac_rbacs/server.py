@@ -7,10 +7,12 @@ from typing import Annotated
 
 import psycopg
 from mcp.server.mcpserver import Context, MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
 from anac_rbacs.db import connect
 from anac_rbacs.embeddings import Embedder, voyage_embedder
+from anac_rbacs.reading import Excerpt, parse_citation, read_excerpt
 from anac_rbacs.search import SearchHit, search
 from anac_rbacs.settings import Settings
 
@@ -67,6 +69,33 @@ def create_server(
         return search(
             app.connection, app.embedder, query, rbac=rbac, amendment=amendment, limit=limit
         )
+
+    @server.tool()
+    def explicar_requisito(
+        citation: Annotated[
+            str, Field(description='A citation such as "RBAC 121.135(a)" or "121.135(a)(2)".')
+        ],
+        ctx: Context[AppContext],
+        amendment: Annotated[
+            int | None,
+            Field(description="A specific amendment (emenda). Omit for the one in force."),
+        ] = None,
+    ) -> Excerpt:
+        """Read a provision in full: its parent paragraphs for context, then the provision
+        and all of its sub-items in order. Use it after buscar_norma to read a whole list
+        instead of guessing items the search did not return."""
+        try:
+            ref = parse_citation(citation)
+        except ValueError as error:
+            raise ToolError(str(error)) from error
+
+        app = ctx.request_context.lifespan_context
+        excerpt = read_excerpt(app.connection, ref, amendment)
+        if excerpt is None:
+            raise ToolError(
+                f"no provision {citation!r} in that amendment; use buscar_norma to find one"
+            )
+        return excerpt
 
     return server
 
