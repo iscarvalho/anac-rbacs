@@ -10,6 +10,7 @@ from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
+from anac_rbacs.comparison import Comparison, compare_amendments
 from anac_rbacs.db import connect
 from anac_rbacs.embeddings import Embedder, voyage_embedder
 from anac_rbacs.reading import Excerpt, parse_citation, read_excerpt
@@ -96,6 +97,45 @@ def create_server(
                 f"no provision {citation!r} in that amendment; use buscar_norma to find one"
             )
         return excerpt
+
+    @server.tool()
+    def comparar_versoes(
+        rbac: Annotated[str, Field(description='The RBAC number, e.g. "121".')],
+        ctx: Context[AppContext],
+        citation: Annotated[
+            str | None,
+            Field(description='Only changes within this citation, e.g. "RBAC 121.135".'),
+        ] = None,
+        from_amendment: Annotated[
+            int | None,
+            Field(description="The older amendment. Omit for the one before the latest."),
+        ] = None,
+        to_amendment: Annotated[
+            int | None, Field(description="The newer amendment. Omit for the latest.")
+        ] = None,
+    ) -> Comparison:
+        """List what changed in an RBAC between two amendments: provisions added, removed or
+        reworded, with the old and the new text.
+
+        `declared: true` means the newer amendment's own notes say its resolution changed that
+        provision: report those as certain. Other changes come from comparing the two PDFs and
+        may be layout differences (a title wrapped onto the text, table columns in another
+        order): report them separately, as differences to check, not as confirmed changes.
+        """
+        ref = None
+        if citation is not None:
+            try:
+                ref = parse_citation(citation)
+            except ValueError as error:
+                raise ToolError(str(error)) from error
+            if ref.rbac != rbac:
+                raise ToolError(f"citation {citation!r} is not in RBAC {rbac}")
+
+        app = ctx.request_context.lifespan_context
+        try:
+            return compare_amendments(app.connection, rbac, from_amendment, to_amendment, ref)
+        except ValueError as error:
+            raise ToolError(str(error)) from error
 
     return server
 
