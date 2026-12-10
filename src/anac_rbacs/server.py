@@ -1,0 +1,79 @@
+"""MCP server that lets agents search the ANAC RBAC regulations."""
+
+from collections.abc import AsyncIterator, Callable, Iterator
+from contextlib import AbstractContextManager, asynccontextmanager, contextmanager
+from dataclasses import dataclass
+from typing import Annotated
+
+import psycopg
+from mcp.server.mcpserver import Context, MCPServer
+from pydantic import Field
+
+from anac_rbacs.db import connect
+from anac_rbacs.embeddings import Embedder, voyage_embedder
+from anac_rbacs.search import SearchHit, search
+from anac_rbacs.settings import Settings
+
+INSTRUCTIONS = """\
+Searches the Brazilian civil aviation regulations (RBAC) published by ANAC.
+Each result carries a citation such as "RBAC 121.135(a)(2)": quote it when you answer,
+so the user can check the source.
+"""
+
+
+@dataclass(frozen=True)
+class AppContext:
+    """What every tool call needs, opened once when the server starts."""
+
+    connection: psycopg.Connection
+    embedder: Embedder
+
+
+@contextmanager
+def production_context() -> Iterator[AppContext]:
+    settings = Settings()
+    with connect(settings) as connection:
+        # Each statement commits on its own: a long-lived server must not sit inside one
+        # transaction, which would keep it from seeing a re-indexed corpus.
+        connection.autocommit = True
+        yield AppContext(connection, voyage_embedder(settings))
+
+
+def create_server(
+    open_context: Callable[[], AbstractContextManager[AppContext]] = production_context,
+) -> MCPServer[AppContext]:
+    @asynccontextmanager
+    async def lifespan(_server: MCPServer[AppContext]) -> AsyncIterator[AppContext]:
+        with open_context() as context:
+            yield context
+
+    server = MCPServer("anac-rbacs", instructions=INSTRUCTIONS, lifespan=lifespan)
+
+    @server.tool()
+    def buscar_norma(
+        query: Annotated[str, Field(description="The question or topic, in Portuguese.")],
+        ctx: Context[AppContext],
+        rbac: Annotated[
+            str | None, Field(description='Only this RBAC, e.g. "121". Omit to search all.')
+        ] = None,
+        amendment: Annotated[
+            int | None,
+            Field(description="A specific amendment (emenda). Omit for the one in force."),
+        ] = None,
+        limit: Annotated[int, Field(ge=1, le=20, description="How many provisions.")] = 5,
+    ) -> list[SearchHit]:
+        """Find the RBAC provisions that best answer a question, best first."""
+        app = ctx.request_context.lifespan_context
+        return search(
+            app.connection, app.embedder, query, rbac=rbac, amendment=amendment, limit=limit
+        )
+
+    return server
+
+
+def main() -> None:
+    create_server().run()  # stdio: the client starts this process and talks over stdin/stdout
+
+
+if __name__ == "__main__":
+    main()

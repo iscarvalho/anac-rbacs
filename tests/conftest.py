@@ -69,3 +69,9 @@ def connection(migrated_database: None) -> Iterator[psycopg.Connection]:
     """
     with connect() as connection, connection.transaction(force_rollback=True):
         yield connection
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    """Run `@pytest.mark.anyio` tests on asyncio."""
+    return "asyncio"
