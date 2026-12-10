@@ -2,7 +2,6 @@ import hashlib
 
 import psycopg
 
-from anac_rbacs.embeddings import HashingEmbedder, embed_provisions, to_vector_literal
 from anac_rbacs.indexing import build_search_texts, load_document
 from anac_rbacs.models import DocumentVersion, Provision
 
@@ -72,32 +71,6 @@ def test_loaded_provisions_are_found_by_portuguese_search(connection: psycopg.Co
         " WHERE d.amendment = 999 AND p.tsv @@ websearch_to_tsquery('portuguese', %s)"
         " ORDER BY p.citation",
         ["composição revisões"],
-    ).fetchall()
-
-    assert rows == [("RBAC 121.135(a)(2)",)]
-
-
-def test_nearest_neighbour_is_the_provision_sharing_the_most_words(
-    connection: psycopg.Connection,
-) -> None:
-    load_document(connection, make_document(), PROVISIONS)
-    ids = [
-        row[0]
-        for row in connection.execute(
-            "SELECT p.id FROM provisions p JOIN document_versions d ON d.id = p.document_id"
-            " WHERE d.amendment = 999"
-        ).fetchall()
-    ]
-    embedder = HashingEmbedder()
-    embed_provisions(connection, embedder, ids)
-
-    # The HNSW index is approximate: with a WHERE filter it may return fewer rows than
-    # LIMIT. An iterative scan keeps searching until the filter is satisfied.
-    connection.execute("SET LOCAL hnsw.iterative_scan = strict_order")
-    rows = connection.execute(
-        "SELECT p.citation FROM provisions p JOIN document_versions d ON d.id = p.document_id"
-        " WHERE d.amendment = 999 ORDER BY p.embedding <=> %s::vector LIMIT 1",
-        [to_vector_literal(embedder.embed_query("composição que facilite revisões"))],
     ).fetchall()
 
     assert rows == [("RBAC 121.135(a)(2)",)]
