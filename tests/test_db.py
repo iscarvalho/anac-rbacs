@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+
 import psycopg
 import pytest
 
@@ -5,11 +7,10 @@ from anac_rbacs.db import connect, migrate
 
 
 @pytest.fixture
-def connection() -> psycopg.Connection:
-    try:
-        return connect()
-    except psycopg.OperationalError:
-        pytest.skip("database not running: docker compose up -d --wait")
+def connection(migrated_database: None) -> Iterator[psycopg.Connection]:
+    """A plain connection, outside a transaction: migrate() commits on its own."""
+    with connect() as connection:
+        yield connection
 
 
 def test_migrations_are_idempotent(connection: psycopg.Connection) -> None:

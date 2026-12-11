@@ -14,6 +14,7 @@ from anac_rbacs.db import connect
 from anac_rbacs.embeddings import Embedder, voyage_embedder
 from anac_rbacs.reading import CitationRef, is_within, parse_citation
 from anac_rbacs.search import (
+    DEFAULT_STRATEGY,
     current_document_ids,
     lexical_ranking,
     reciprocal_rank_fusion,
@@ -123,6 +124,22 @@ class CachingEmbedder:
         return vectors[text]
 
 
+class OfflineEmbedder:
+    """Stands in for the API where only cached question vectors may be used, as in CI."""
+
+    def __init__(self, model: str) -> None:
+        self.model = model
+
+    def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
+        raise RuntimeError("offline: documents cannot be embedded")
+
+    def embed_query(self, text: str) -> list[float]:
+        raise RuntimeError(
+            f"offline: {text!r} is not in {DEFAULT_VECTORS}; run the eval once without"
+            " --offline to embed it, then commit the file"
+        )
+
+
 STRATEGIES = ("lexical", "semantic", "hybrid")
 
 
@@ -158,11 +175,20 @@ def _show(rank: int | None) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run the retrieval eval.")
     parser.add_argument("--cases", type=Path, default=DEFAULT_CASES)
+    parser.add_argument(
+        "--offline", action="store_true", help="use cached question vectors only (no API key)"
+    )
+    parser.add_argument(
+        "--min-mrr", type=float, help="fail if the default strategy's MRR is below this"
+    )
     args = parser.parse_args()
 
     cases = load_cases(args.cases)
     settings = Settings()
-    embedder = CachingEmbedder(voyage_embedder(settings), DEFAULT_VECTORS, min_interval=21.0)
+    inner: Embedder = (
+        OfflineEmbedder(settings.embedding_model) if args.offline else voyage_embedder(settings)
+    )
+    embedder = CachingEmbedder(inner, DEFAULT_VECTORS, min_interval=21.0)
 
     with connect(settings) as connection:
         ranks = {case.id: rank_case(connection, embedder, case) for case in cases}
@@ -186,6 +212,10 @@ def main() -> None:
         for strategy in STRATEGIES:
             summary = summarize([ranks[case_id][strategy] for case_id in tagged])
             print(f"{strategy:<12}" + "".join(f"{summary[m]:>10.2f}" for m in metrics))
+
+    mrr = summaries[DEFAULT_STRATEGY]["mrr"]
+    if args.min_mrr is not None and mrr < args.min_mrr:
+        raise SystemExit(f"MRR of {DEFAULT_STRATEGY} search is {mrr:.2f}, below {args.min_mrr:.2f}")
 
 
 if __name__ == "__main__":

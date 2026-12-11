@@ -7,6 +7,7 @@ from pydantic import ValidationError
 from anac_rbacs.embeddings import HashingEmbedder
 from anac_rbacs.evals import (
     CachingEmbedder,
+    OfflineEmbedder,
     RetrievalCase,
     covers,
     first_hit_rank,
@@ -112,3 +113,13 @@ def test_each_strategy_reports_where_it_found_the_answer(connection: psycopg.Con
     ranks = rank_case(connection, HashingEmbedder(), case)
 
     assert ranks == {"lexical": 1, "semantic": 1, "hybrid": 1}
+
+
+def test_offline_runs_use_the_cache_and_name_any_missing_question(tmp_path: Path) -> None:
+    path = tmp_path / "vectors.json"
+    CachingEmbedder(HashingEmbedder(), path).embed_query("combustível")  # cached as "hashing-test"
+    offline = CachingEmbedder(OfflineEmbedder("hashing-test"), path)
+
+    assert offline.embed_query("combustível") == HashingEmbedder().embed_query("combustível")
+    with pytest.raises(RuntimeError, match="'gelo' is not in"):
+        offline.embed_query("gelo")

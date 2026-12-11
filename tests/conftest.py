@@ -1,3 +1,4 @@
+import os
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -57,6 +58,8 @@ def migrated_database() -> None:
         with connect() as connection:
             migrate(connection)
     except psycopg.OperationalError:
+        if os.environ.get("CI"):
+            raise  # in CI a missing database must fail the run, not skip half of it
         pytest.skip("database not running: docker compose up -d --wait")
 
 
