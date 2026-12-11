@@ -9,6 +9,7 @@ from anac_rbacs.indexing import load_document
 from anac_rbacs.server import AppContext, create_server
 from tests.test_comparison import load_two_versions
 from tests.test_indexing import PROVISIONS, make_document
+from tests.test_search import embed_test_document
 
 
 def make_client(connection: psycopg.Connection) -> Client:
@@ -18,7 +19,7 @@ def make_client(connection: psycopg.Connection) -> Client:
 
 @pytest.mark.anyio
 async def test_buscar_norma_returns_citations(connection: psycopg.Connection) -> None:
-    load_document(connection, make_document(), PROVISIONS)
+    embed_test_document(connection)  # the default strategy is semantic: it needs vectors
 
     async with make_client(connection) as client:
         result = await client.call_tool(

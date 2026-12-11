@@ -110,7 +110,13 @@ def test_search_returns_citations_with_the_rank_from_each_leg(
 ) -> None:
     embed_test_document(connection)
 
-    hits = search(connection, HashingEmbedder(), "composição que facilite revisões", rbac="121")
+    hits = search(
+        connection,
+        HashingEmbedder(),
+        "composição que facilite revisões",
+        rbac="121",
+        strategy="hybrid",
+    )
 
     assert hits[0].citation == "RBAC 121.135(a)(2)"
     assert hits[0].lexical_rank is not None
@@ -134,3 +140,25 @@ def test_a_question_made_only_of_stopwords_finds_nothing_by_text(
     [document] = current_document_ids(connection, rbac="121")
 
     assert lexical_ranking(connection, "deve ser", [document]) == []
+
+
+class FailingEmbedder(HashingEmbedder):
+    def embed_query(self, text: str) -> list[float]:
+        raise AssertionError("lexical search must not embed the question")
+
+
+def test_semantic_is_the_default_and_skips_the_lexical_leg(connection: psycopg.Connection) -> None:
+    embed_test_document(connection)
+
+    hits = search(connection, HashingEmbedder(), "composição que facilite revisões", rbac="121")
+
+    assert hits[0].citation == "RBAC 121.135(a)(2)"
+    assert all(hit.lexical_rank is None for hit in hits)
+
+
+def test_lexical_strategy_never_calls_the_embedder(connection: psycopg.Connection) -> None:
+    embed_test_document(connection)
+
+    hits = search(connection, FailingEmbedder(), "revisões", rbac="121", strategy="lexical")
+
+    assert [hit.citation for hit in hits] == ["RBAC 121.135(a)(2)"]

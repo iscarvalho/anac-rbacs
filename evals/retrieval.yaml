@@ -1,0 +1,141 @@
+# Retrieval eval: does the search bring the provision that answers each question?
+# expected: citations that answer it; a hit within any of them counts (a section covers
+# all its paragraphs). Write questions the way users ask, not copied from section titles.
+
+- id: manual-system-organization
+  question: como deve ser organizado o sistema de manuais
+  rbac: "121"
+  expected: ["RBAC 121.135"]
+  note: first question tried; the lexical leg needed the stopwords to find it
+  tags: [paraphrase]
+
+- id: fuel-reserves
+  question: quanto combustível o avião precisa levar além do necessário para chegar ao destino
+  rbac: "121"
+  expected: ["RBAC 121.645"]
+  tags: [paraphrase]
+
+- id: refuse-boarding
+  question: o comandante pode impedir alguém de embarcar?
+  rbac: "121"
+  expected: ["RBAC 121.586"]
+  tags: [paraphrase]
+
+- id: braking-report
+  question: o que o piloto deve fazer se a frenagem na pista for pior que a esperada
+  rbac: "121"
+  expected: ["RBAC 121.568a"]
+  note: inserted by amendment 25
+  tags: [paraphrase]
+
+- id: passengers-on-board-at-stop
+  question: os passageiros podem ficar dentro do avião durante uma parada intermediária?
+  rbac: "121"
+  expected: ["RBAC 121.393"]
+  tags: [paraphrase]
+
+- id: air-taxi-briefing
+  question: o que o piloto de táxi aéreo precisa explicar aos passageiros antes de decolar
+  rbac: "135"
+  expected: ["RBAC 135.117"]
+  tags: [paraphrase]
+
+- id: cockpit-voice-recorder
+  question: regras para o gravador de voz da cabine de comando
+  expected: ["RBAC 121.359", "RBAC 135.151"]
+  note: no rbac filter; either regulation answers it
+  tags: [paraphrase]
+
+- id: tcas-tso
+  question: qual sistema anticolisão atende ao TSO C-118?
+  rbac: "121"
+  expected: ["RBAC 121.356"]
+  tags: [exact-term]
+
+- id: mel-inoperative
+  question: posso decolar com um equipamento inoperante que está na MEL?
+  rbac: "121"
+  expected: ["RBAC 121.628"]
+  tags: [exact-term]
+
+- id: portable-oxygen-concentrator
+  question: passageiro pode usar concentrador de oxigênio portátil a bordo?
+  expected: ["RBAC 121.574", "RBAC 135.91"]
+  tags: [exact-term]
+
+- id: oxygen-above-fl250
+  question: oxigênio para descida de emergência acima do nível de voo 250
+  rbac: "121"
+  expected: ["RBAC 121.333"]
+  tags: [exact-term]
+
+- id: tcas-any-rbac
+  question: quando o TCAS é obrigatório?
+  expected: ["RBAC 121.356", "RBAC 135.180"]
+  tags: [exact-term]
+
+- id: zero-fuel-weight-freighter
+  question: aumento do peso zero combustível em cargueiros
+  rbac: "121"
+  expected: ["RBAC 121.198"]
+  tags: [exact-term]
+
+- id: defibrillator-training
+  question: treinamento dos comissários com desfibrilador
+  rbac: "121"
+  expected: ["RBAC 121.805"]
+  tags: [exact-term]
+
+- id: lov-validity
+  question: o que acontece quando o avião atinge o LOV?
+  rbac: "121"
+  expected: ["RBAC 121.1115"]
+  tags: [exact-term]
+
+- id: crm-air-taxi
+  question: treinamento de CRM para táxi aéreo
+  rbac: "135"
+  expected: ["RBAC 135.330"]
+  tags: [exact-term]
+
+- id: etops-air-taxi
+  question: requisitos ETOPS para operadores do RBAC 135
+  rbac: "135"
+  expected: ["RBAC 135, G135.2"]
+  tags: [exact-term]
+
+- id: new-aircraft-evaluation-flights
+  question: uma empresa de táxi aéreo que compra um modelo de avião que nunca usou pode começar a voar com passageiros logo?
+  rbac: "135"
+  expected: ["RBAC 135.145"]
+  tags: [paraphrase]
+
+- id: landing-gear-warning
+  question: tem algum aviso para o piloto não pousar com as rodas recolhidas?
+  rbac: "135"
+  expected: ["RBAC 135, A135.15"]
+  tags: [paraphrase]
+
+- id: management-safety-duty
+  question: a diretoria da empresa tem alguma obrigação com a segurança dos voos?
+  rbac: "135"
+  expected: ["RBAC 135.705"]
+  tags: [paraphrase]
+
+- id: weather-radar
+  question: posso operar um avião sem radar meteorológico?
+  rbac: "121"
+  expected: ["RBAC 121.357"]
+  tags: [paraphrase]
+
+- id: smoking-on-board
+  question: posso fumar durante um voo comercial?
+  rbac: "121"
+  expected: ["RBAC 121.317"]
+  tags: [paraphrase]
+
+- id: passenger-oxygen-duration
+  question: quanto tempo dura o oxigênio para passageiros?
+  rbac: "121"
+  expected: ["RBAC 121.329", "RBAC 121.333", "RBAC 121.327", "RBAC 121.331"]
+  tags: [paraphrase]

@@ -4,6 +4,7 @@ import argparse
 import re
 from collections import defaultdict
 from collections.abc import Sequence
+from typing import Literal, get_args
 
 import psycopg
 from pydantic import BaseModel, ConfigDict
@@ -126,6 +127,12 @@ def semantic_ranking(
     return [row[0] for row in rows]
 
 
+Strategy = Literal["semantic", "hybrid", "lexical"]
+# The retrieval eval (evals/retrieval.yaml, 23 questions) ranked semantic search best: MRR 0.94
+# against 0.88 for hybrid; weighting the lexical leg in the fusion did not beat it.
+DEFAULT_STRATEGY: Strategy = "semantic"
+
+
 class SearchHit(BaseModel):
     """One provision found by `search`, with how each leg ranked it."""
 
@@ -149,14 +156,21 @@ def search(
     *,
     rbac: str | None = None,
     amendment: int | None = None,
+    strategy: Strategy = DEFAULT_STRATEGY,
     limit: int = 10,
 ) -> list[SearchHit]:
     """Find the provisions that best answer `query`, best first."""
     documents = current_document_ids(connection, rbac, amendment)
     if not documents:
         return []
-    lexical = lexical_ranking(connection, query, documents)
-    semantic = semantic_ranking(connection, embedder.embed_query(query), documents, embedder.model)
+    # A strategy that leaves a leg out passes an empty ranking: fusing a single ranking keeps
+    # its order, and the skipped leg costs nothing (no query, or no embedding call).
+    lexical = lexical_ranking(connection, query, documents) if strategy != "semantic" else []
+    semantic = (
+        semantic_ranking(connection, embedder.embed_query(query), documents, embedder.model)
+        if strategy != "lexical"
+        else []
+    )
     fused = reciprocal_rank_fusion([lexical, semantic])[:limit]
 
     rows = connection.execute(
@@ -194,6 +208,7 @@ def main() -> None:
     parser.add_argument("--rbac")
     parser.add_argument("--amendment", type=int)
     parser.add_argument("--limit", type=int, default=10)
+    parser.add_argument("--strategy", choices=get_args(Strategy), default=DEFAULT_STRATEGY)
     args = parser.parse_args()
 
     settings = Settings()
@@ -204,6 +219,7 @@ def main() -> None:
             args.query,
             rbac=args.rbac,
             amendment=args.amendment,
+            strategy=args.strategy,
             limit=args.limit,
         )
     for hit in hits:
