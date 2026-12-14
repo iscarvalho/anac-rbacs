@@ -16,3 +16,5 @@ class Settings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = 8000
     max_connections: int = 4  # database connections the server may hold at once
+    # Required when serving HTTP beyond this machine; see auth.required_token.
+    api_token: SecretStr | None = None

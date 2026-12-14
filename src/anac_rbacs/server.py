@@ -7,11 +7,13 @@ from dataclasses import dataclass
 from typing import Annotated
 
 import psycopg
+import uvicorn
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from psycopg_pool import ConnectionPool
 from pydantic import Field
 
+from anac_rbacs.auth import BearerTokenMiddleware, required_token
 from anac_rbacs.comparison import Comparison, compare_amendments
 from anac_rbacs.embeddings import Embedder, voyage_embedder
 from anac_rbacs.reading import Excerpt, parse_citation, read_excerpt
@@ -173,16 +175,20 @@ def main() -> None:
         server.run()
         return
     settings = Settings()
-    server.run(
-        "streamable-http",
+    token = required_token(settings)
+    app = server.streamable_http_app(
         host=settings.host,
-        port=settings.port,
         # Every request stands alone: no session to keep in memory, so a restart or a second
         # instance loses nothing. The tools only answer requests, so nothing needs a session.
         stateless_http=True,
         # Reply with one JSON body instead of an event stream: each tool returns one result.
         json_response=True,
     )
+    if token is None:
+        print(f"no ANAC_API_TOKEN: serving without authentication on {settings.host}", flush=True)
+        uvicorn.run(app, host=settings.host, port=settings.port)
+    else:
+        uvicorn.run(BearerTokenMiddleware(app, token), host=settings.host, port=settings.port)
 
 
 if __name__ == "__main__":
