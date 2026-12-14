@@ -147,6 +147,17 @@ To use it from Claude Desktop, add the server to `claude_desktop_config.json` an
 
 The `--directory` flag makes the server run from the project folder, where it finds `.env` with your API key.
 
+## Deployment
+
+The server also runs on Google Cloud Run in São Paulo, next to a Neon Postgres database in the same region, and is reached over MCP's streamable HTTP transport at `/mcp`:
+
+- **Authentication.** Every request needs `Authorization: Bearer <token>`. Claude connectors, Claude Code and Cursor can all send a fixed header, so a static token is enough. The SDK's own auth support assumes an OAuth server and advertises it to clients, which would send them looking for a sign-in page that does not exist, so a small middleware checks the header instead, in constant time. The server refuses to start on anything but localhost without a token.
+- **Connections.** Each tool call borrows a connection from a pool. Sharing one connection broke under parallel calls: with 8 threads, 171 of 200 searches failed because their transactions interleaved. With the pool, none did.
+- **Cost.** The service scales to zero when idle and to at most one instance under load, which keeps it within Cloud Run's free allowance.
+- **No API calls to set it up.** The database is loaded from the committed JSON Lines and the vector snapshot release, the same way CI does it.
+
+[docs/deploy.md](docs/deploy.md) has the one-time setup, and `scripts/deploy.sh` builds and deploys a new version.
+
 ## Testing
 
 ```bash
@@ -163,7 +174,7 @@ CI runs three jobs. The first runs ruff, mypy in strict mode and pytest against 
 - **Tables come out with their columns in a different order** depending on the PDF (121.1115(f), 121.356). They are still searchable, but comparisons flag them as changed.
 - **The evaluation is small.** With 23 questions, one question is worth about 0.04 of MRR. It also measures retrieval only, not the final answer the agent writes.
 - **Three documents.** RBAC 91, which covers general operating rules including private flights, is the natural next addition: one of the evaluation questions asked about private flights, and today the answer is not in the corpus.
-- **It runs locally.** Deploying it means serving MCP over HTTP with authentication instead of stdio.
+- **Search is rate-limited by the embedding API.** Each search embeds the question with Voyage AI, and an account without a payment method allows 3 requests per minute. An agent that searches several times for one question can hit that limit; the error it receives does not yet say so.
 
 ## License
 
