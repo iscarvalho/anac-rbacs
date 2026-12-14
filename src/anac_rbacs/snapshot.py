@@ -93,10 +93,20 @@ def import_embeddings(
     return len(updates), skipped
 
 
+def missing_vectors(connection: psycopg.Connection) -> int:
+    row = connection.execute("SELECT count(*) FROM provisions WHERE embedding IS NULL").fetchone()
+    return row[0] if row else 0
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Export or import provision embeddings.")
     parser.add_argument("action", choices=["export", "import"])
     parser.add_argument("--path", type=Path, default=DEFAULT_SNAPSHOT)
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="import: fail if any provision is left without a vector (the snapshot is stale)",
+    )
     args = parser.parse_args()
 
     with connect() as connection:
@@ -106,6 +116,12 @@ def main() -> None:
         else:
             loaded, skipped = import_embeddings(connection, read_snapshot(args.path))
             print(f"loaded {loaded} vectors, skipped {skipped} stale ones")
+            missing = missing_vectors(connection)
+            if args.strict and missing:
+                raise SystemExit(
+                    f"{missing} provisions have no vector: the snapshot predates the current"
+                    " corpus; run the embeddings script, then export and publish a new snapshot"
+                )
 
 
 if __name__ == "__main__":

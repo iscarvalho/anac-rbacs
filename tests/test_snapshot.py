@@ -3,7 +3,12 @@ from pathlib import Path
 import psycopg
 import pytest
 
-from anac_rbacs.snapshot import export_embeddings, import_embeddings, read_snapshot
+from anac_rbacs.snapshot import (
+    export_embeddings,
+    import_embeddings,
+    missing_vectors,
+    read_snapshot,
+)
 from tests.test_search import embed_test_document
 
 
@@ -41,6 +46,7 @@ def test_a_snapshot_restores_every_vector(
 
     assert (exported, loaded, skipped) == (len(before), len(before), 0)
     assert vectors(connection) == before
+    assert missing_vectors(connection) == 0
 
 
 def test_a_vector_is_skipped_when_its_text_changed(
@@ -59,4 +65,5 @@ def test_a_vector_is_skipped_when_its_text_changed(
 
     assert skipped == 1
     assert vectors(connection)["RBAC 121.135(a)(2)"] is None
+    assert missing_vectors(connection) == 1
     assert loaded == len(vectors(connection)) - 1

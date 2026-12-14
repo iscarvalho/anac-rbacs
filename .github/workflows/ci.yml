@@ -41,3 +41,37 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker build -t anac-rbacs .
+
+  # Retrieval quality gate: rebuild the corpus from data/processed and the published embedding
+  # snapshot (no API key needed), then fail if the default search strategy's MRR drops.
+  eval:
+    runs-on: ubuntu-latest
+
+    services:
+      db:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: anac
+          POSTGRES_PASSWORD: anac
+          POSTGRES_DB: anac_rbacs
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U anac -d anac_rbacs"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+
+    env:
+      ANAC_DATABASE_URL: postgresql://anac:anac@localhost:5432/anac_rbacs
+      SNAPSHOT_RELEASE: embeddings-2026-12-14  # bump after publishing a new snapshot
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2  # setup-uv publishes no major tags (v10) since v8
+      - run: uv sync --locked
+      - run: gh release download "$SNAPSHOT_RELEASE" --pattern embeddings.jsonl.gz --dir data
+      - run: uv run python -m anac_rbacs.indexing
+      - run: uv run python -m anac_rbacs.snapshot import --strict
+      - run: uv run python -m anac_rbacs.evals --offline --min-mrr 0.90

@@ -119,6 +119,13 @@ uv run python -m anac_rbacs.indexing      # JSON Lines -> Postgres
 uv run python -m anac_rbacs.embeddings    # add --slow on a Voyage account without a payment method
 ```
 
+To skip the last step, which takes about two hours on a free Voyage account, load the published vectors instead:
+
+```bash
+gh release download embeddings-2026-12-14 --pattern embeddings.jsonl.gz --dir data
+uv run python -m anac_rbacs.snapshot import --strict
+```
+
 Then try a search from the command line:
 
 ```bash
@@ -148,7 +155,7 @@ uv run pytest
 
 There are 127 tests. Tests that touch the database run inside a transaction that is rolled back afterwards, so they never leave data behind. No test calls an external API: a deterministic hashing embedder stands in for Voyage, and the MCP tools are tested through an in-process client, which exercises the same schema, validation and serialization a real agent goes through. Tests that need the original PDFs are marked `corpus` and skipped by default.
 
-CI runs ruff, mypy in strict mode and pytest against a pgvector container. Locally, tests that need the database are skipped when it is not running; in CI, a missing database fails the run instead, so it cannot pass by skipping half the suite.
+CI runs three jobs. The first runs ruff, mypy in strict mode and pytest against a pgvector container. The second builds the Docker image. The third rebuilds the whole corpus from `data/processed` and the embedding snapshot published as a [release](https://github.com/iscarvalho/anac-rbacs/releases), then runs the evaluation and fails if the MRR of the default search drops below 0.90. No API key is involved: vectors come from the snapshot and question vectors from the cache. Locally, tests that need the database are skipped when it is not running; in CI, a missing database fails the run instead, so it cannot pass by skipping half the suite.
 
 ## Limitations and next steps
 
@@ -156,7 +163,6 @@ CI runs ruff, mypy in strict mode and pytest against a pgvector container. Local
 - **Tables come out with their columns in a different order** depending on the PDF (121.1115(f), 121.356). They are still searchable, but comparisons flag them as changed.
 - **The evaluation is small.** With 23 questions, one question is worth about 0.04 of MRR. It also measures retrieval only, not the final answer the agent writes.
 - **Three documents.** RBAC 91, which covers general operating rules including private flights, is the natural next addition: one of the evaluation questions asked about private flights, and today the answer is not in the corpus.
-- **The evaluation does not run in CI yet.** It needs the provision vectors, which are too large to commit; the plan is to publish a snapshot as a release asset and load it in the CI job.
 - **It runs locally.** Deploying it means serving MCP over HTTP with authentication instead of stdio.
 
 ## License
