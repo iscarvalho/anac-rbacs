@@ -16,6 +16,19 @@ ANAC_DATABASE_URL=postgresql://...
 
 The server keeps its own small connection pool, so it does not need Neon's pooler.
 
+That URL is the database owner's, used from your machine to load data. The server gets a user that can only read, so a flaw in it could not change or delete anything. Create it as the owner, with a generated password:
+
+```sql
+CREATE ROLE anac_reader WITH LOGIN PASSWORD '<generated>';
+GRANT CONNECT ON DATABASE neondb TO anac_reader;
+GRANT USAGE ON SCHEMA public TO anac_reader;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO anac_reader;
+-- tables a later migration creates are readable too
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO anac_reader;
+```
+
+The server's secret holds this user's URL: the owner's, with `anac_reader` and its password in place of the owner's credentials.
+
 Then load it from your machine. The schema is created by `indexing`, and the vectors come from the snapshot release, so no embedding API calls are made:
 
 ```bash
@@ -40,7 +53,7 @@ gcloud auth configure-docker southamerica-east1-docker.pkg.dev
 
 ### 3. Secrets
 
-Three secrets, read by the service as environment variables. Generate the API token, add it to `.env.production` so you can configure clients with it, then store each value without echoing it:
+Three secrets, read by the service as environment variables. Generate the API token, add it to `.env.production` so you can configure clients with it, then store each value without echoing it. The database secret gets the read-only URL, saved in a file outside the project (`reader_url` below):
 
 ```bash
 echo "ANAC_API_TOKEN=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')" >> .env.production
@@ -49,15 +62,16 @@ echo "ANAC_API_TOKEN=$(python3 -c 'import secrets; print(secrets.token_urlsafe(3
 ```bash
 value() { grep "^$1=" "$2" | cut -d= -f2- | tr -d '\n'; }
 create() { gcloud secrets create "$1" --data-file=- --replication-policy=user-managed --locations=southamerica-east1; }
-value ANAC_DATABASE_URL .env.production | create anac-database-url
+tr -d '\n' < reader_url | create anac-database-url && rm reader_url
 value VOYAGE_API_KEY .env | create voyage-api-key
 value ANAC_API_TOKEN .env.production | create anac-api-token
 ```
 
-Let the service's runtime account read them:
+The service runs as its own account, which can read these three secrets and nothing else. The default compute account would work too, but it has Editor on the whole project:
 
 ```bash
-SA="$(gcloud projects describe anac-rbacs --format='value(projectNumber)')-compute@developer.gserviceaccount.com"
+gcloud iam service-accounts create anac-rbacs-runtime --display-name="anac-rbacs Cloud Run runtime"
+SA=anac-rbacs-runtime@anac-rbacs.iam.gserviceaccount.com
 for s in anac-database-url voyage-api-key anac-api-token; do
   gcloud secrets add-iam-policy-binding "$s" --member="serviceAccount:$SA" --role=roles/secretmanager.secretAccessor
 done

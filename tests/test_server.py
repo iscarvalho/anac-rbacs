@@ -9,7 +9,7 @@ from anac_rbacs.indexing import load_document
 from anac_rbacs.server import AppContext, create_server
 from tests.test_comparison import load_two_versions
 from tests.test_indexing import PROVISIONS, make_document
-from tests.test_search import embed_test_document
+from tests.test_search import FailingEmbedder, embed_test_document
 
 
 def make_client(connection: psycopg.Connection) -> Client:
@@ -35,6 +35,26 @@ async def test_buscar_norma_returns_citations(connection: psycopg.Connection) ->
 async def test_limit_out_of_range_is_rejected(connection: psycopg.Connection) -> None:
     async with make_client(connection) as client:
         result = await client.call_tool("buscar_norma", {"query": "manuais", "limit": 99})
+
+    assert result.is_error
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("tool", "arguments"),
+    [
+        ("buscar_norma", {"query": "manuais " * 100}),
+        ("buscar_norma", {"query": ""}),
+        ("explicar_requisito", {"citation": "RBAC 121.135" + "(a)" * 40}),
+    ],
+)
+async def test_oversized_or_empty_text_is_rejected_before_any_work(
+    connection: psycopg.Connection, tool: str, arguments: dict[str, str]
+) -> None:
+    # The embedder would raise if called: a rejected question must never reach the API.
+    context = AppContext(lambda: nullcontext(connection), FailingEmbedder())
+    async with Client(create_server(lambda: nullcontext(context))) as client:
+        result = await client.call_tool(tool, arguments)
 
     assert result.is_error
 

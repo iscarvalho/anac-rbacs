@@ -22,12 +22,15 @@ docker buildx build --platform linux/amd64 --tag "$IMAGE" --push .
 
 # --min-instances 0: no cost while idle; the first request after a pause starts a container.
 # --max-instances 1: caps the bill, and the embedding API's rate limit is per account anyway.
+# --service-account: an account that can read the three secrets and nothing else; the default
+#   compute account has Editor on the whole project.
 # --no-invoker-iam-check: Cloud Run would otherwise try to read "Authorization: Bearer" as a
 #   Google identity token and reject requests before they reach the server's own token check.
 gcloud run deploy "$SERVICE" \
   --project "$PROJECT" \
   --region "$REGION" \
   --image "$IMAGE" \
+  --service-account "anac-rbacs-runtime@$PROJECT.iam.gserviceaccount.com" \
   --port 8000 \
   --memory 512Mi \
   --cpu 1 \

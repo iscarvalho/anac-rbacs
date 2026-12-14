@@ -70,10 +70,18 @@ def create_server(
 
     @server.tool()
     def buscar_norma(
-        query: Annotated[str, Field(description="The question or topic, in Portuguese.")],
+        query: Annotated[
+            str,
+            # Each search sends the question to the embedding API: a cap keeps one caller from
+            # spending the account's per-minute token quota with a single request.
+            Field(
+                min_length=1, max_length=500, description="The question or topic, in Portuguese."
+            ),
+        ],
         ctx: Context[AppContext],
         rbac: Annotated[
-            str | None, Field(description='Only this RBAC, e.g. "121". Omit to search all.')
+            str | None,
+            Field(max_length=10, description='Only this RBAC, e.g. "121". Omit to search all.'),
         ] = None,
         amendment: Annotated[
             int | None,
@@ -91,7 +99,11 @@ def create_server(
     @server.tool()
     def explicar_requisito(
         citation: Annotated[
-            str, Field(description='A citation such as "RBAC 121.135(a)" or "121.135(a)(2)".')
+            str,
+            Field(
+                max_length=100,
+                description='A citation such as "RBAC 121.135(a)" or "121.135(a)(2)".',
+            ),
         ],
         ctx: Context[AppContext],
         amendment: Annotated[
@@ -118,11 +130,14 @@ def create_server(
 
     @server.tool()
     def comparar_versoes(
-        rbac: Annotated[str, Field(description='The RBAC number, e.g. "121".')],
+        rbac: Annotated[str, Field(max_length=10, description='The RBAC number, e.g. "121".')],
         ctx: Context[AppContext],
         citation: Annotated[
             str | None,
-            Field(description='Only changes within this citation, e.g. "RBAC 121.135".'),
+            Field(
+                max_length=100,
+                description='Only changes within this citation, e.g. "RBAC 121.135".',
+            ),
         ] = None,
         from_amendment: Annotated[
             int | None,
