@@ -1,0 +1,16 @@
+# Only pyproject.toml, uv.lock, README.md, LICENSE and src/ are needed to build the image.
+# Everything else stays out of the build context: secrets above all.
+.env
+.git
+.github
+.venv
+.mypy_cache
+.pytest_cache
+.ruff_cache
+.vscode
+**/__pycache__
+data
+evals
+scripts
+tests
+compose.yaml

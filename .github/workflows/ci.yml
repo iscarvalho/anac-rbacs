@@ -35,3 +35,9 @@ jobs:
       - run: uv run ruff format --check src tests
       - run: uv run mypy src tests
       - run: uv run pytest
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t anac-rbacs .
