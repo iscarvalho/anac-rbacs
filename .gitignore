@@ -16,6 +16,8 @@ wheels/
 
 # Secrets
 .env
+.env.*
+!.env.example
 
 # Raw corpus (PDFs are downloaded by a script, not versioned)
 data/raw/
