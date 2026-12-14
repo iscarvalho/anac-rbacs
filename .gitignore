@@ -22,3 +22,6 @@ data/raw/
 
 # Embedding snapshot (published as a release asset, too large for git)
 data/embeddings.jsonl.gz
+
+# macOS folder metadata
+.DS_Store
