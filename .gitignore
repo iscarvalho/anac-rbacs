@@ -19,3 +19,6 @@ wheels/
 
 # Raw corpus (PDFs are downloaded by a script, not versioned)
 data/raw/
+
+# Embedding snapshot (published as a release asset, too large for git)
+data/embeddings.jsonl.gz
