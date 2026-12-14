@@ -11,3 +11,8 @@ class Settings(BaseSettings):
     voyage_api_key: SecretStr | None = Field(default=None, validation_alias="VOYAGE_API_KEY")
     embedding_model: str = "voyage-4"
     embedding_dimensions: int = 1024  # must match vector(1024) in 003_embeddings.sql
+
+    # HTTP transport. 127.0.0.1 accepts local connections only; a container sets 0.0.0.0.
+    host: str = "127.0.0.1"
+    port: int = 8000
+    max_connections: int = 4  # database connections the server may hold at once

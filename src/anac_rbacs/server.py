@@ -1,5 +1,6 @@
 """MCP server that lets agents search the ANAC RBAC regulations."""
 
+import argparse
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import AbstractContextManager, asynccontextmanager, contextmanager
 from dataclasses import dataclass
@@ -8,10 +9,10 @@ from typing import Annotated
 import psycopg
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from psycopg_pool import ConnectionPool
 from pydantic import Field
 
 from anac_rbacs.comparison import Comparison, compare_amendments
-from anac_rbacs.db import connect
 from anac_rbacs.embeddings import Embedder, voyage_embedder
 from anac_rbacs.reading import Excerpt, parse_citation, read_excerpt
 from anac_rbacs.search import SearchHit, search
@@ -24,22 +25,35 @@ so the user can check the source.
 """
 
 
+ConnectionFactory = Callable[[], AbstractContextManager[psycopg.Connection]]
+
+
 @dataclass(frozen=True)
 class AppContext:
     """What every tool call needs, opened once when the server starts."""
 
-    connection: psycopg.Connection
+    # Each tool call borrows a connection for itself: tool calls can run at the same time
+    # (an agent calling tools in parallel, or several HTTP clients), and two searches sharing
+    # one connection would interleave their transactions.
+    connection: ConnectionFactory
     embedder: Embedder
 
 
 @contextmanager
 def production_context() -> Iterator[AppContext]:
     settings = Settings()
-    with connect(settings) as connection:
+    with ConnectionPool(
+        settings.database_url,
+        min_size=1,
+        max_size=settings.max_connections,
         # Each statement commits on its own: a long-lived server must not sit inside one
         # transaction, which would keep it from seeing a re-indexed corpus.
-        connection.autocommit = True
-        yield AppContext(connection, voyage_embedder(settings))
+        kwargs={"autocommit": True},
+        # A hosted database may close idle connections; check one before lending it.
+        check=ConnectionPool.check_connection,
+        open=True,
+    ) as pool:
+        yield AppContext(pool.connection, voyage_embedder(settings))
 
 
 def create_server(
@@ -67,9 +81,10 @@ def create_server(
     ) -> list[SearchHit]:
         """Find the RBAC provisions that best answer a question, best first."""
         app = ctx.request_context.lifespan_context
-        return search(
-            app.connection, app.embedder, query, rbac=rbac, amendment=amendment, limit=limit
-        )
+        with app.connection() as connection:
+            return search(
+                connection, app.embedder, query, rbac=rbac, amendment=amendment, limit=limit
+            )
 
     @server.tool()
     def explicar_requisito(
@@ -91,7 +106,8 @@ def create_server(
             raise ToolError(str(error)) from error
 
         app = ctx.request_context.lifespan_context
-        excerpt = read_excerpt(app.connection, ref, amendment)
+        with app.connection() as connection:
+            excerpt = read_excerpt(connection, ref, amendment)
         if excerpt is None:
             raise ToolError(
                 f"no provision {citation!r} in that amendment; use buscar_norma to find one"
@@ -133,7 +149,8 @@ def create_server(
 
         app = ctx.request_context.lifespan_context
         try:
-            return compare_amendments(app.connection, rbac, from_amendment, to_amendment, ref)
+            with app.connection() as connection:
+                return compare_amendments(connection, rbac, from_amendment, to_amendment, ref)
         except ValueError as error:
             raise ToolError(str(error)) from error
 
@@ -141,7 +158,31 @@ def create_server(
 
 
 def main() -> None:
-    create_server().run()  # stdio: the client starts this process and talks over stdin/stdout
+    parser = argparse.ArgumentParser(description="Serve the RBAC tools over MCP.")
+    parser.add_argument(
+        "--transport",
+        choices=["stdio", "http"],
+        default="stdio",
+        help="stdio: the client starts this process (Claude Desktop); http: a long-running"
+        " server that clients reach by URL, at /mcp",
+    )
+    args = parser.parse_args()
+    server = create_server()
+
+    if args.transport == "stdio":
+        server.run()
+        return
+    settings = Settings()
+    server.run(
+        "streamable-http",
+        host=settings.host,
+        port=settings.port,
+        # Every request stands alone: no session to keep in memory, so a restart or a second
+        # instance loses nothing. The tools only answer requests, so nothing needs a session.
+        stateless_http=True,
+        # Reply with one JSON body instead of an event stream: each tool returns one result.
+        json_response=True,
+    )
 
 
 if __name__ == "__main__":

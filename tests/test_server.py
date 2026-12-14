@@ -13,7 +13,7 @@ from tests.test_search import embed_test_document
 
 
 def make_client(connection: psycopg.Connection) -> Client:
-    context = AppContext(connection, HashingEmbedder())
+    context = AppContext(lambda: nullcontext(connection), HashingEmbedder())
     return Client(create_server(lambda: nullcontext(context)))
 
 
