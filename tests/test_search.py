@@ -1,6 +1,6 @@
 import psycopg
 
-from anac_rbacs.embeddings import HashingEmbedder, embed_provisions
+from anac_rbacs.embeddings import HashingEmbedder, embed_provisions, to_vector_literal
 from anac_rbacs.indexing import load_document
 from anac_rbacs.search import (
     current_document_ids,
@@ -162,3 +162,28 @@ def test_lexical_strategy_never_calls_the_embedder(connection: psycopg.Connectio
     hits = search(connection, FailingEmbedder(), "revisões", rbac="121", strategy="lexical")
 
     assert [hit.citation for hit in hits] == ["RBAC 121.135(a)(2)"]
+
+
+def test_no_approximate_vector_index_exists(connection: psycopg.Connection) -> None:
+    # Semantic search must be exact: an HNSW or IVFFlat index lets the planner trade recall
+    # for speed, which cost the eval an answer in production (see migration 004).
+    approximate = connection.execute(
+        "SELECT indexname FROM pg_indexes WHERE tablename = 'provisions'"
+        " AND (indexdef ILIKE '%%USING hnsw%%' OR indexdef ILIKE '%%USING ivfflat%%')"
+    ).fetchall()
+
+    assert approximate == []
+
+
+def test_semantic_ranking_matches_a_brute_force_ranking(connection: psycopg.Connection) -> None:
+    document = embed_test_document(connection)
+    query = HashingEmbedder().embed_query("revisões do manual")
+    rows = connection.execute(
+        "SELECT id, embedding <=> %s::vector FROM provisions WHERE document_id = %s",
+        [to_vector_literal(query), document],
+    ).fetchall()
+    expected = [row_id for row_id, _ in sorted(rows, key=lambda row: (row[1], row[0]))]
+
+    ranked = semantic_ranking(connection, query, [document], HashingEmbedder().model)
+
+    assert ranked == expected[: len(ranked)]

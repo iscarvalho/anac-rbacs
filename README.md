@@ -31,7 +31,7 @@ flowchart LR
 1. **Download.** The manifest lists each PDF with its source URL, the resolution that issued it and a SHA-256 checksum, so a silently replaced file fails loudly instead of changing the corpus.
 2. **Extract.** pdfplumber reads the text line by line, along with whether each line starts in bold, which is how section headings are told apart from their mentions in the table of contents. Page headers and footers are removed because they repeat on every page.
 3. **Parse.** A small state machine turns the lines into provisions: one record per citable unit, with its section, its paragraph path such as `("a", "2")`, its own text, and the amendment notes attached to it. The result is written to `data/processed/*.jsonl`, which is committed, so a change in the parser shows up in the diff.
-4. **Index.** Postgres stores each provision with a Portuguese full-text index and a 1024-dimension embedding from Voyage AI (`voyage-4`) under an HNSW index.
+4. **Index.** Postgres stores each provision with a Portuguese full-text index and a 1024-dimension embedding from Voyage AI (`voyage-4`). Semantic search compares the question with every embedding, without an approximate index (decision 3).
 5. **Serve.** The MCP server opens one database connection and one embedding client when it starts, and the three tools run on top of them.
 
 ## Engineering decisions
@@ -80,6 +80,8 @@ Weighting the lexical side less did not rescue it:
 Two things explain it. Postgres full-text ranking counts matches but has no notion of how common a word is: "deve" appears in 58% of RBAC 121's provisions and counted as much as "manuais", until I removed it with a short stopword list. And the embedding model handles the acronyms well enough that the lexical side had little left to add.
 
 So `search()` now defaults to semantic search. Hybrid and lexical remain available through a `strategy` parameter, and the evaluation keeps measuring all three, so the decision can be revisited if the corpus or the questions change. With 23 questions, the gap is three or four answers; the conclusion is "on this data, full-text search adds nothing", not "hybrid search never helps".
+
+The same evaluation later caught a drop that no test would have. The embeddings had an HNSW index, the usual choice for vector search, which is approximate. On a freshly loaded database Postgres had no statistics yet and compared every vector, and the evaluation measured 0.94; once the hosted database updated its statistics on its own, the planner switched to the index and MRR fell to 0.93, with one answer gone from the top ten. With 8,581 vectors an exact scan costs about 13 ms more per query, so the index was dropped: the results no longer depend on the query plan, and a test keeps an approximate index from coming back. Indexes like HNSW pay off at hundreds of thousands of vectors, not thousands.
 
 ### 4. Comparing amendments without false alarms
 

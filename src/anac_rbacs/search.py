@@ -107,23 +107,23 @@ def semantic_ranking(
     model: str,
     limit: int = 50,
 ) -> list[int]:
-    """Provision ids closest in meaning to `query_vector`, best first."""
-    with connection.transaction():
-        # HNSW applies the WHERE filter after its approximate search, so a selective filter
-        # could return fewer than `limit` rows; an iterative scan keeps searching.
-        connection.execute("SET LOCAL hnsw.iterative_scan = strict_order")
-        rows = connection.execute(
-            "SELECT id FROM provisions"
-            " WHERE document_id = ANY(%(documents)s) AND embedding_model = %(model)s"
-            " ORDER BY embedding <=> %(vector)s::vector"
-            " LIMIT %(limit)s",
-            {
-                "documents": list(document_ids),
-                "model": model,
-                "vector": to_vector_literal(query_vector),
-                "limit": limit,
-            },
-        ).fetchall()
+    """Provision ids closest in meaning to `query_vector`, best first.
+
+    An exact search: every vector is compared (see migration 004 for why there is no
+    approximate index).
+    """
+    rows = connection.execute(
+        "SELECT id FROM provisions"
+        " WHERE document_id = ANY(%(documents)s) AND embedding_model = %(model)s"
+        " ORDER BY embedding <=> %(vector)s::vector"
+        " LIMIT %(limit)s",
+        {
+            "documents": list(document_ids),
+            "model": model,
+            "vector": to_vector_literal(query_vector),
+            "limit": limit,
+        },
+    ).fetchall()
     return [row[0] for row in rows]
 
 
